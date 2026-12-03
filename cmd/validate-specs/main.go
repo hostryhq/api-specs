@@ -63,7 +63,7 @@ func run(root string) (errs, notes []string) {
 	}
 
 	byKey := map[string]perm{}
-	allowedFlags := map[string]bool{"sensitive": true, "strong_only": true, "owner_grant": true, "support_viewable": true, "support_actable": true}
+	allowedFlags := map[string]bool{"sensitive": true, "strong_only": true, "owner_grant": true, "support_viewable": true, "support_actable": true, "long_pin": true}
 	for _, p := range cat.Permissions {
 		if _, dup := byKey[p.Key]; dup {
 			fail("catalogue: duplicate permission %s", p.Key)

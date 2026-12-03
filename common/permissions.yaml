@@ -7,6 +7,9 @@
 #   strong_only       never exercisable in a pin or device session; blocked for 24 h on a binding under caution
 #   owner_grant       roles containing it are created, edited and assigned by owners only (every strong_only
 #                     permission is owner_grant in v1; the lint enforces it)
+#   long_pin          money-moving allowance or override permission that is not sensitive (P2-M8): a member holding it
+#                     must use a PIN of at least 6 digits, exactly as for a sensitive permission. Data-driven; the
+#                     owner role also needs 6 digits. A sensitive permission needs 6 digits without this flag.
 #   support_viewable  readable in a support session (view mode); read operations only
 #   support_actable   writable in a support session in act mode; no permission carries it in Phase 1; the lint
 #                     refuses it on strong_only, owner_grant and sensitive permissions
@@ -58,13 +61,13 @@ permissions:
   - {key: menu.tax_class.edit, realm: tenant, service: catalog, description_key: perm.menu.tax_class.edit, flags: [strong_only, owner_grant]}
   - {key: menu.import, realm: tenant, service: catalog, description_key: perm.menu.import, flags: [strong_only, owner_grant]}
   - {key: menu.availability.set, realm: tenant, service: catalog, description_key: perm.menu.availability.set, flags: []}
-  - {key: menu.open_item, realm: tenant, service: catalog, description_key: perm.menu.open_item, flags: []}  # A
+  - {key: menu.open_item, realm: tenant, service: catalog, description_key: perm.menu.open_item, flags: [long_pin]}  # A
   - {key: catalog.import, realm: tenant, service: catalog, description_key: perm.catalog.import, flags: [support_actable]}  # act-mode twin of menu.import (ADR-0005 A2.5 item 5); stays off until security-reviewer signs
   - {key: floor.manage, realm: tenant, service: catalog, description_key: perm.floor.manage, flags: []}
   - {key: order.create, realm: tenant, service: orders, description_key: perm.order.create, flags: []}
   - {key: order.edit, realm: tenant, service: orders, description_key: perm.order.edit, flags: []}
   - {key: order.line.cancel, realm: tenant, service: orders, description_key: perm.order.line.cancel, flags: [sensitive]}  # P
-  - {key: order.line.cancel.grace, realm: tenant, service: orders, description_key: perm.order.line.cancel.grace, flags: []}  # A  Grace cancel: a line still kitchen-new, within outlet_settings.cancel_grace_seconds (default 120 s), on a check that has not been presented; counted per member per shift.
+  - {key: order.line.cancel.grace, realm: tenant, service: orders, description_key: perm.order.line.cancel.grace, flags: [long_pin]}  # A  Grace cancel: a line still kitchen-new, within outlet_settings.cancel_grace_seconds (default 120 s), on a check that has not been presented; counted per member per shift.
   - {key: order.items.move, realm: tenant, service: orders, description_key: perm.order.items.move, flags: []}
   - {key: order.table.move, realm: tenant, service: orders, description_key: perm.order.table.move, flags: []}
   - {key: order.table.merge, realm: tenant, service: orders, description_key: perm.order.table.merge, flags: []}
@@ -87,12 +90,12 @@ permissions:
   - {key: bill.discount.over_limit, realm: tenant, service: billing, description_key: perm.bill.discount.over_limit, flags: [sensitive]}  # P
   - {key: bill.discount.limit.edit, realm: tenant, service: billing, description_key: perm.bill.discount.limit.edit, flags: [strong_only, owner_grant]}
   - {key: bill.line.comp, realm: tenant, service: billing, description_key: perm.bill.line.comp, flags: [sensitive]}  # P
-  - {key: bill.line.comp.allowance, realm: tenant, service: billing, description_key: perm.bill.line.comp.allowance, flags: []}  # A
+  - {key: bill.line.comp.allowance, realm: tenant, service: billing, description_key: perm.bill.line.comp.allowance, flags: [long_pin]}  # A
   - {key: bill.service_charge.remove, realm: tenant, service: billing, description_key: perm.bill.service_charge.remove, flags: []}
   - {key: bill.customer_details.edit, realm: tenant, service: billing, description_key: perm.bill.customer_details.edit, flags: []}
   - {key: bill.reprint, realm: tenant, service: billing, description_key: perm.bill.reprint, flags: []}
   - {key: bill.credit_note.create, realm: tenant, service: billing, description_key: perm.bill.credit_note.create, flags: [sensitive]}  # P
-  - {key: bill.rebill, realm: tenant, service: billing, description_key: perm.bill.rebill, flags: []}  # A
+  - {key: bill.rebill, realm: tenant, service: billing, description_key: perm.bill.rebill, flags: [long_pin]}  # A
   - {key: bill.manual_entry, realm: tenant, service: billing, description_key: perm.bill.manual_entry, flags: [sensitive]}
   - {key: payment.refund, realm: tenant, service: billing, description_key: perm.payment.refund, flags: [sensitive]}  # P
   - {key: drawer.open_no_sale, realm: tenant, service: billing, description_key: perm.drawer.open_no_sale, flags: [sensitive]}
