@@ -5909,7 +5909,7 @@ components:
           $ref: ../../../common/components.yaml#/components/schemas/Id
         pin:
           type: string
-          description: 4 to 6 digits; 6 for members holding sensitive permissions; trivial PINs refused.
+          description: 4 to 6 digits; 6 for owners and for members holding sensitive or long_pin permissions (error pin too_short_for_role); trivial PINs refused.
           pattern: ^[0-9]{4,6}$
           example: '482915'
         pin_reset_authorisation_id:
@@ -6040,6 +6040,11 @@ components:
         support_actable:
           type: boolean
           description: Writable in a support session in act mode; no permission carries it in Phase 1.
+          example: false
+        long_pin:
+          type: boolean
+          description: A member holding it must use a PIN of at least 6 digits (money-moving allowance or override permission that is not
+            sensitive). Optional and additive; absent means false. Sensitive permissions need 6 digits regardless.
           example: false
     PermissionList:
       type: object
