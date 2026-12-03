@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   openapi:
-    uses: hostryhq/.github/.github/workflows/openapi-ci.yml@main
+    uses: hostryhq/.github/.github/workflows/openapi-ci.yml@1dbdfa1ffbe2100c4515e259c2dbaecaf0894a75 # .github PR #5 head, 2026-12-03
     with:
       go-version-file: go.mod
       setup-command: make tools generate-go
@@ -28,7 +28,7 @@ jobs:
       test-command: go vet ./... && go test ./...
 
   secrets-scan:
-    uses: hostryhq/.github/.github/workflows/gitleaks.yml@main
+    uses: hostryhq/.github/.github/workflows/gitleaks.yml@1dbdfa1ffbe2100c4515e259c2dbaecaf0894a75 # .github PR #5 head, 2026-12-03
 
   # Single status check for the ruleset: "ci / required".
   required:
