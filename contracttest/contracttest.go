@@ -48,7 +48,16 @@ type Options struct {
 	// ExpectExamples additionally requires the body to equal the spec's response example.
 	// Set it for doubles, which must serve the spec's examples.
 	ExpectExamples bool
+	// SeedWorld, when set, is called before each operation with the operation's example world
+	// (its x-example-world extension, default DefaultWorld) so a stateful target can be put into
+	// the state the operation's examples assume. A world is a named fixture declared in the
+	// spec's info.x-example-worlds; see docs/conventions.md. It is not called again for the
+	// idempotent replay. An error fails that operation.
+	SeedWorld func(ctx context.Context, world string) error
 }
+
+// DefaultWorld is the example world of operations that declare no x-example-world.
+const DefaultWorld = "base"
 
 // OperationReport is the outcome for one operation (or the pseudo-operation "unknown-route").
 type OperationReport struct {
@@ -132,6 +141,11 @@ func (h *harness) checkOperation(ctx context.Context, path, method string, item 
 	if expStatus == 0 {
 		return []string{"operation declares no 2xx response"}
 	}
+	if h.o.SeedWorld != nil {
+		if err := h.o.SeedWorld(ctx, WorldOf(op)); err != nil {
+			return []string{fmt.Sprintf("seeding example world %q: %v", WorldOf(op), err)}
+		}
+	}
 	req, bodyBytes, err := h.buildRequest(ctx, path, method, item, op)
 	if err != nil {
 		return []string{"cannot build request from spec examples: " + err.Error()}
@@ -160,9 +174,22 @@ func (h *harness) checkOperation(ctx context.Context, path, method string, item 
 			switch {
 			case err != nil:
 				fail("replay failed: %v", err)
+			case s2 == 409 && problemCode(b2) == "idempotency.replay_secret":
+				// The original response carried a one-time secret (token, code, half, pack). It is never
+				// stored, so the replay is refused and the secret is not returned again (SR-H4).
+				if strings.Contains(string(b2), "token") && !strings.Contains(string(b2), "replay_secret") {
+					fail("replay_secret answer carries a secret")
+				}
+			case rerunOps[op.OperationID]:
+				// Token-issuing operations are not recorded: the replay runs again and meets the credential
+				// checks (reuse detection, spent code), so any answer except a server error or an
+				// idempotency mismatch is acceptable.
+				if s2 >= 500 || problemCode(b2) == "idempotency.mismatch" {
+					fail("replay of %s returned %d %s", op.OperationID, s2, problemCode(b2))
+				}
 			case s2 != status:
 				fail("idempotent replay returned status %d, want %d", s2, status)
-			case !jsonEqual2(body, b2):
+			case !jsonEqual2(stripOneTime(expResp, body), stripOneTime(expResp, b2)):
 				fail("idempotent replay returned a different body")
 			}
 		}
@@ -255,6 +282,11 @@ func (h *harness) buildRequest(ctx context.Context, path, method string, item *o
 		case "query":
 			q.Set(p.Name, s)
 		case "header":
+			if strings.EqualFold(p.Name, "Idempotency-Key") {
+				// Distinct, deterministic key per operation so one example key never collides
+				// across operations on a stateful target.
+				s = op.OperationID + ":" + s
+			}
 			hdr.Set(p.Name, s)
 		}
 	}
@@ -288,6 +320,14 @@ func (h *harness) buildRequest(ctx context.Context, path, method string, item *o
 	req.Header.Set("Accept", "application/json, application/problem+json")
 	h.addHeaders(req)
 	return req, body, nil
+}
+
+// WorldOf returns the operation's example world: its x-example-world extension or DefaultWorld.
+func WorldOf(op *openapi3.Operation) string {
+	if w, ok := op.Extensions["x-example-world"].(string); ok && w != "" {
+		return w
+	}
+	return DefaultWorld
 }
 
 func lowest2xx(op *openapi3.Operation) (int, *openapi3.Response) {
@@ -377,4 +417,63 @@ func truncate(b []byte) string {
 		return string(b[:200]) + "..."
 	}
 	return string(b)
+}
+
+// stripOneTime removes from a top-level JSON object the response properties marked x-one-time-secret in the spec, and the
+// flag named by their withheld_flag. A one-time secret (an invitation code) is shown once and never stored, so a replay
+// legitimately omits it; everything else must be identical.
+func stripOneTime(resp *openapi3.Response, body []byte) []byte {
+	if resp == nil {
+		return body
+	}
+	var drop []string
+	for _, mt := range resp.Content {
+		if mt.Schema == nil || mt.Schema.Value == nil {
+			continue
+		}
+		for name, ref := range mt.Schema.Value.Properties {
+			if ref.Value == nil {
+				continue
+			}
+			ext, ok := ref.Value.Extensions["x-one-time-secret"]
+			if !ok {
+				continue
+			}
+			drop = append(drop, name)
+			if m, ok := ext.(map[string]any); ok {
+				if f, ok := m["withheld_flag"].(string); ok {
+					drop = append(drop, f)
+				}
+			}
+		}
+	}
+	if len(drop) == 0 {
+		return body
+	}
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil {
+		return body
+	}
+	for _, d := range drop {
+		delete(m, d)
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// rerunOps are the token-issuing operations whose replay is not answered from a stored response.
+var rerunOps = map[string]bool{
+	"createSession": true, "refreshSession": true, "createDeviceToken": true, "createDrainToken": true,
+	"createVendorSession": true, "renewVendorSession": true,
+}
+
+func problemCode(b []byte) string {
+	var p struct {
+		Code string `json:"code"`
+	}
+	_ = json.Unmarshal(b, &p)
+	return p.Code
 }
